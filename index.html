@@ -100,7 +100,7 @@
         <fieldset><legend>しっぽ</legend>
           <label class="sl">向き <input type="range" id="t-tail" min="-180" max="180" step="1" value="0"><span id="t-vtl">0°</span></label>
           <div class="row" style="margin-top:4px"><button id="t-tail0">公式の向きにもどす</button></div>
-          <p class="note">しっぽを付け根から回します（形・長さ・プラグはそのまま）。袋などと重なって見える時に使います。</p>
+          <p class="note">しっぽの付け根は動かさず、そこから先を回します（形・長さ・プラグはそのまま）。袋などと重なって見える時に使います。</p>
         </fieldset>
         <fieldset><legend>保存</legend>
           <div class="save"><select id="t-size"><option value="1024">1024px</option><option value="2048" selected>2048px</option><option value="3000">3000px</option></select>
@@ -347,15 +347,17 @@ orig.addEventListener('click', hook);
 async function start() {
   const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
   // 素材を作り直した時は V を変える（ブラウザが古いコードや絵を覚えていて、直しが届かないため）
-  const V = '?v=20261122c';
+  const V = '?v=20261215u';
   const { createTenten } = await import('./tenten/src/tenten3d.js' + V);
   const base = './tenten';
-  const FACES = [['normal', 'ふつう'], ['smile', 'にっこり'], ['surprise', 'びっくり'], ['ouch', 'いたい'], ['ko', 'のびた'], ['wink', 'ウインク'], ['blink', '目とじ']];
+  const {makerFace}=await import(base+'/src/uttori.js'+V);
+  const FACES = [['normal', 'ふつう'], ['smile', 'にっこり'], ['surprise', 'びっくり'], ['ouch', 'いたい'], ['ko', 'のびた'], ['wink', 'ウインク'], ['blink', '目とじ'], ['uruuru', 'うるうる']];
   const img = (u) => new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ng(new Error(u)); i.src = u; });
   const [shapes, meta, ...atl] = await Promise.all([
     fetch(base + '/src/shapes.json' + V).then((r) => r.json()), fetch(base + '/src/atlas.json' + V).then((r) => r.json()),
     ...FACES.map(([f]) => img(base + '/assets/atlas_' + (f === 'normal' ? '' : f + '_') + '2048.png' + V)),
   ]);
+  FACES.push(['uttori','うっとり']);atl.push(makerFace(atl[0]));
   const ATL = Object.fromEntries(FACES.map(([f], i) => [f, atl[i]]));
   const N = ATL.normal.width;
   /* 片目ずつ：ふつうと目とじの絵のちがう所から、左右の目の四角を出す */
@@ -399,7 +401,7 @@ async function start() {
   /* 書き出しは 4096px の素材で描く（2048px では体の表が約1280pxしかなく、2000px以上に書き出すと引きのばされてガタつく）。
      必要な表情の分だけ、書き出す時に読む。目・口の四角は 2048px の値を2倍して使う */
   const ATL4 = {};
-  const load4 = async (f) => ATL4[f] || (ATL4[f] = await img(base + '/assets/atlas_' + (f === 'normal' ? '' : f + '_') + '4096.png' + V));
+  const load4 = async (f) => ATL4[f] || (ATL4[f] = f==='uttori'?makerFace(await load4('normal')):await img(base + '/assets/atlas_' + (f === 'normal' ? '' : f + '_') + '4096.png' + V));
   async function composeHi() {
     const N4 = N * 2, c = document.createElement('canvas'); c.width = c.height = N4; const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(await load4(st.face), 0, 0);
@@ -431,8 +433,8 @@ async function start() {
   const v = new THREE.Vector3(), bb = new THREE.Box3(), qTail = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
   function frame(w, h) {
     applyPose();
-    // しっぽの向き：付け根（tail1）を縦の軸で回す（形はそのまま。2026-11-22 だいすけ「しっぽの向きに指定はない、自然なら変えていい」）
-    if (st.tail && t.bones.tail1) t.bones.tail1.quaternion.premultiply(qTail.setFromAxisAngle(UP, st.tail * Math.PI / 180));
+    // しっぽの向き：付け根（tail1。背中のお尻の少し上のまん中）は回さず、2つ目の骨（tail2）から先を縦の軸で回す（2026-11-24 だいすけの決まり。前は付け根から回していた）
+    if (st.tail && t.bones.tail2) t.bones.tail2.quaternion.premultiply(qTail.setFromAxisAngle(UP, st.tail * Math.PI / 180));
     t.root.rotation.y = st.yaw * Math.PI / 180; pivot.rotation.x = st.pitch * Math.PI / 180;
     scene.updateMatrixWorld(true);
     bb.makeEmpty(); const mesh = t.hull || t.body, pa = mesh.geometry.getAttribute('position');
