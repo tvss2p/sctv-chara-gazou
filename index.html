@@ -15,7 +15,7 @@
   nav.tabs { display: flex; gap: 0; border-bottom: 2px solid var(--ink); margin-bottom: 16px; overflow-x: auto; }
   nav.tabs button { border: 0; border-radius: 8px 8px 0 0; background: transparent; padding: 8px 16px; font-weight: 700; color: var(--sub); white-space: nowrap; }
   nav.tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
-  section[hidden] { display: none; }
+  [hidden] { display: none; }
   .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
   .stage { position: sticky; top: 12px; border: 1px solid var(--line); border-radius: 10px; min-height: 440px; padding: 12px; display: flex; justify-content: center; align-items: center;
     background-color: #fff; background-image: linear-gradient(45deg, #eee5d8 25%, transparent 25%, transparent 75%, #eee5d8 75%), linear-gradient(45deg, #eee5d8 25%, transparent 25%, transparent 75%, #eee5d8 75%);
@@ -66,6 +66,7 @@
           <div class="row"><span class="sub">画面の左の目</span><span class="row" id="m-lidL"></span></div>
           <div class="row"><span class="sub">画面の右の目</span><span class="row" id="m-lidR"></span></div>
         </fieldset>
+        <fieldset id="m-cheeks"><legend>ほっぺ</legend><div class="row" id="m-cheek"></div></fieldset>
         <fieldset><legend>手（0＝下ろす、1＝上げきる）</legend>
           <label class="sl">画面の左の手 <input type="range" id="m-armL" min="0" max="1" step=".01" value="0"><span id="m-vL">0</span></label>
           <label class="sl">画面の右の手 <input type="range" id="m-armR" min="0" max="1" step=".01" value="0"><span id="m-vR">0</span></label>
@@ -140,7 +141,7 @@
   <footer>佐野ケーブルテレビ 社内用。キャラクターの絵は社内の資料・告知だけに使い、絵の形や色は変えないでください。</footer>
 </main>
 
-<script src="mirumiru/mirumiru.global.js"></script>
+<script src="mirumiru/mirumiru.global.js?v=f5069797"></script>
 <script src="noise/ss-chars.js"></script>
 <script>
 /* ---------- 共通 ---------- */
@@ -181,13 +182,19 @@ for (const b of document.querySelectorAll('nav.tabs button')) b.onclick = () => 
   const P = { miruko: MiruMiru.load('miruko'), mirun: MiruMiru.load('mirun') };
   const NAME = { miruko: 'ミル子ちゃん', mirun: 'ミルンくん' };
   // lids は [画面の左の目, 画面の右の目]。描画の lids は [S の目, C の目] で、どちらも S が画面の左
-  const st = { who: 'miruko', view: 'front', gaze: '', lid: [0, 0], arms: [0, 0] };
+  const st = { blush: false, who: 'miruko', view: 'front', gaze: '', lid: [0, 0], arms: [0, 0] };
+  // 『いつもの』と同じ頬の輪郭と発色。原画はそのままにする。
+  const red = { ...P.miruko, parts: P.miruko.parts.map(q =>
+    /^M(71\.92|156\.51),150\.21/.test(q.d) ? {...q, fill: '#f98a87'} : q) };
+  const blushing = () => st.who === 'miruko' && st.view === 'front' && st.blush;
   const cv = document.getElementById('mcv');
   const pose = () => ({ view: st.view, eye: st.gaze || undefined, lids: st.lid, arms: st.arms });
-  function draw(c, h) { const [w, hh] = MiruMiru.size(P[st.who], h); c.width = w; c.height = hh; MiruMiru.draw(c, P[st.who], pose()); }
+  function draw(c, h) { const [w, hh] = MiruMiru.size(P[st.who], h); c.width = w; c.height = hh; MiruMiru.draw(c, blushing() ? red : P[st.who], pose()); }
   const paints = [];
   function render() {
     draw(cv, 720);
+    document.getElementById('m-cheeks').hidden = st.who !== 'miruko' || st.view === 'back';
+    document.getElementById('m-uttori').hidden = st.who !== 'miruko';
     document.getElementById('m-eyes').disabled = st.view === 'back';
     armL.value = st.arms[0]; armR.value = st.arms[1];
     document.getElementById('m-vL').textContent = (+st.arms[0]).toFixed(2); document.getElementById('m-vR').textContent = (+st.arms[1]).toFixed(2);
@@ -201,22 +208,24 @@ for (const b of document.querySelectorAll('nav.tabs button')) b.onclick = () => 
   paints.push(buttons(document.getElementById('m-gaze'), [['', '元の絵'], ['left', '画面の左'], ['right', '画面の右']], () => st.gaze, (v) => { st.gaze = v; render(); }));
   paints.push(buttons(document.getElementById('m-lidL'), [['0', '開く'], ['1', '閉じる']], () => st.lid[0], (v) => { st.lid = [+v, st.lid[1]]; render(); }));
   paints.push(buttons(document.getElementById('m-lidR'), [['0', '開く'], ['1', '閉じる']], () => st.lid[1], (v) => { st.lid = [st.lid[0], +v]; render(); }));
+  paints.push(buttons(document.getElementById('m-cheek'), [['0','いつもの色'],['1','赤くする']], () => +st.blush, v => { st.blush = v === '1'; render(); }));
   const PRE = {
     normal: ['ふつう', { view: 'front', gaze: '', lid: [0, 0], arms: [0, 0] }],
     winkL: ['ウインク（左目）', { view: 'front', gaze: '', lid: [1, 0], arms: [0, 0] }],
     winkR: ['ウインク（右目）', { view: 'front', gaze: '', lid: [0, 1], arms: [0, 0] }],
     sleep: ['すやすや', { view: 'front', gaze: '', lid: [1, 1], arms: [0, 0] }],
+    uttori: ['うっとり', { view: 'front', gaze: '', lid: [1, 1], blush: true }],
     waveL: ['左の手をふる', { view: 'front', gaze: 'left', lid: [0, 0], arms: [1, 0] }],
     waveR: ['右の手をふる', { view: 'front', gaze: 'right', lid: [0, 0], arms: [0, 1] }],
     banzai: ['ばんざい', { view: 'front', gaze: '', lid: [1, 1], arms: [1, 1] }],
     backBanzai: ['後ろでばんざい', { view: 'back', gaze: '', lid: [0, 0], arms: [1, 1] }],
   };
   const pre = document.getElementById('m-preset');
-  for (const [k, [label, v]] of Object.entries(PRE)) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { Object.assign(st, structuredClone(v)); render(); }; pre.appendChild(b); }
+  for (const [k, [label, v]] of Object.entries(PRE)) { const b = document.createElement('button'); b.textContent = label; if (k === "uttori") b.id = "m-uttori"; b.onclick = () => { Object.assign(st, {blush:false}, structuredClone(v)); render(); }; pre.appendChild(b); }
   document.getElementById('m-save').onclick = () => {
     const c = document.createElement('canvas'); draw(c, +document.getElementById('m-size').value);
     const eye = st.view === 'back' ? '' : (st.lid[0] && st.lid[1] ? '_目とじ' : st.lid[0] ? '_左目とじ' : st.lid[1] ? '_右目とじ' : '') + (st.gaze ? (st.gaze === 'left' ? '_左を見る' : '_右を見る') : '');
-    savePng(trim(c, .02), NAME[st.who] + (st.view === 'back' ? '_後ろ' : '') + eye + (st.arms[0] || st.arms[1] ? '_手' + st.arms.map((a) => Math.round(a * 10)).join('-') : ''));
+    savePng(trim(c, .02), NAME[st.who] + (st.view === 'back' ? '_後ろ' : '') + (blushing() && st.lid.every(Boolean) ? '_うっとり' : eye + (blushing() ? '_赤いほっぺ' : '')) + (st.arms[0] || st.arms[1] ? '_手' + st.arms.map((a) => Math.round(a * 10)).join('-') : ''));
   };
   render();
 })();
